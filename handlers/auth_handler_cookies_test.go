@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"golang.org/x/oauth2"
 )
 
 func serveAuthCookies(t *testing.T, mode string, method, path string) *http.Response {
@@ -14,7 +15,7 @@ func serveAuthCookies(t *testing.T, mode string, method, path string) *http.Resp
 	gin.SetMode(mode)
 	t.Cleanup(func() { gin.SetMode(prev) })
 
-	h := NewAuthHandler(nil)
+	h := &AuthHandler{oauthConf: &oauth2.Config{}}
 	r := gin.New()
 	r.GET("/auth/google/login", h.GoogleLogin)
 	r.POST("/auth/logout", h.Logout)
