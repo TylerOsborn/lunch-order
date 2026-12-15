@@ -376,3 +376,109 @@ func TestFulfillSkipsRequestAlreadyFulfilledByAnotherPass(t *testing.T) {
 		t.Errorf("unclaimed donations = %d, want 1", unclaimed)
 	}
 }
+
+func setLockWaitTimeout(t *testing.T, db *sqlx.DB, seconds int) {
+	t.Helper()
+	var previous int
+	if err := db.Get(&previous, "SELECT @@GLOBAL.innodb_lock_wait_timeout"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(fmt.Sprintf("SET GLOBAL innodb_lock_wait_timeout = %d", seconds)); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if _, err := db.Exec(fmt.Sprintf("SET GLOBAL innodb_lock_wait_timeout = %d", previous)); err != nil {
+			t.Errorf("restore innodb_lock_wait_timeout: %v", err)
+		}
+	})
+	db.SetMaxIdleConns(0)
+	var session int
+	if err := db.Get(&session, "SELECT @@SESSION.innodb_lock_wait_timeout"); err != nil {
+		t.Fatal(err)
+	}
+	if session != seconds {
+		t.Fatalf("pool session innodb_lock_wait_timeout = %d, want %d", session, seconds)
+	}
+}
+
+func TestFulfillPassContinuesPastRequestWhoseTransactionFails(t *testing.T) {
+	f := newFixture(t)
+	setLockWaitTimeout(t, f.db, 1)
+	donor := f.user(t, "donor")
+	requesterA := f.user(t, "requesterA")
+	requesterB := f.user(t, "requesterB")
+
+	res, err := f.db.Exec("INSERT INTO meals (description, date) VALUES ('dinner', ?)", testMealDate)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondMeal, _ := res.LastInsertId()
+	donationA := f.donation(t, donor)
+	res, err = f.db.Exec("INSERT INTO donations (meal_id, donor_id) VALUES (?, ?)", secondMeal, donor)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := res.LastInsertId()
+	donationB := uint(id)
+
+	requestA := f.pendingRequest(t, requesterA)
+	requestB := f.pendingRequest(t, requesterB)
+	if _, err := f.db.Exec("UPDATE donation_request_meals SET meal_id = ? WHERE donation_request_id = ?", secondMeal, requestB); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec("UPDATE donation_requests SET created_at = '2030-01-01 00:00:00' WHERE id = ?", requestA); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.db.Exec("UPDATE donation_requests SET created_at = '2030-01-01 00:00:01' WHERE id = ?", requestB); err != nil {
+		t.Fatal(err)
+	}
+
+	lock, err := f.db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Rollback()
+	var locked uint
+	if err := lock.Get(&locked, "SELECT id FROM donation_requests WHERE id = ? FOR UPDATE", requestA); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- f.requests.CheckAndFulfillDonationRequests() }()
+	waitForLockWait(t, f.db)
+	passErr := <-done
+
+	if passErr == nil {
+		t.Error("fulfill pass returned nil, want the failed request's error")
+	} else if !strings.Contains(passErr.Error(), "1205") {
+		t.Errorf("fulfill pass error = %v, want lock wait timeout (1205)", passErr)
+	}
+
+	var reqA, reqB requestRow
+	query := "SELECT id, requester_id, status, donation_id FROM donation_requests WHERE id = ?"
+	if err := f.db.Get(&reqA, query, requestA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Get(&reqB, query, requestB); err != nil {
+		t.Fatal(err)
+	}
+	if reqA.Status != "pending" {
+		t.Errorf("request A status = %q, want pending", reqA.Status)
+	}
+	if reqB.Status != "fulfilled" || reqB.DonationID == nil || *reqB.DonationID != donationB {
+		t.Errorf("request B = %+v, want fulfilled with donation %d", reqB, donationB)
+	}
+	var recipientA, recipientB *uint
+	if err := f.db.Get(&recipientA, "SELECT recipient_id FROM donations WHERE id = ?", donationA); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.db.Get(&recipientB, "SELECT recipient_id FROM donations WHERE id = ?", donationB); err != nil {
+		t.Fatal(err)
+	}
+	if recipientA != nil {
+		t.Errorf("donation A recipient = %d, want unclaimed", *recipientA)
+	}
+	if recipientB == nil || *recipientB != requesterB {
+		t.Errorf("donation B recipient = %v, want requester B (%d)", recipientB, requesterB)
+	}
+}
