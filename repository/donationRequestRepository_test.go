@@ -324,3 +324,51 @@ func TestConcurrentFulfillPassesAndManualClaimConverge(t *testing.T) {
 		t.Errorf("%d/%d iterations violated invariants", bad, iterations)
 	}
 }
+
+func TestFulfillSkipsRequestAlreadyFulfilledByAnotherPass(t *testing.T) {
+	f := newFixture(t)
+	donor1 := f.user(t, "donor1")
+	donor2 := f.user(t, "donor2")
+	requester := f.user(t, "requester")
+	first := f.donation(t, donor1)
+	f.donation(t, donor2)
+	requestID := f.pendingRequest(t, requester)
+
+	lock, err := f.db.Beginx()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Rollback()
+	var locked uint
+	if err := lock.Get(&locked, "SELECT id FROM donation_requests WHERE id = ? FOR UPDATE", requestID); err != nil {
+		t.Fatal(err)
+	}
+
+	done := make(chan error, 1)
+	go func() { done <- f.requests.CheckAndFulfillDonationRequests() }()
+
+	waitForLockWait(t, f.db)
+	if _, err := lock.Exec("UPDATE donations SET recipient_id = ? WHERE id = ?", requester, first); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := lock.Exec("UPDATE donation_requests SET status = 'fulfilled', donation_id = ? WHERE id = ?", first, requestID); err != nil {
+		t.Fatal(err)
+	}
+	if err := lock.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-done; err != nil {
+		t.Fatalf("fulfill pass: %v", err)
+	}
+
+	if v := f.violations(t); len(v) > 0 {
+		t.Errorf("invariant violations: %v", v)
+	}
+	var unclaimed int
+	if err := f.db.Get(&unclaimed, "SELECT COUNT(*) FROM donations WHERE recipient_id IS NULL"); err != nil {
+		t.Fatal(err)
+	}
+	if unclaimed != 1 {
+		t.Errorf("unclaimed donations = %d, want 1", unclaimed)
+	}
+}

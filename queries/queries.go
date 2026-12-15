@@ -69,6 +69,9 @@ var GetRequestsByStatus string
 //go:embed donation_request/update_request_status.sql
 var UpdateRequestStatus string
 
+//go:embed donation_request/fulfill_request.sql
+var FulfillRequest string
+
 //go:embed donation_request/get_requests_by_requester.sql
 var GetRequestsByRequester string
 

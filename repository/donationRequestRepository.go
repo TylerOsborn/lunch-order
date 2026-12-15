@@ -1,6 +1,8 @@
 package repository
 
 import (
+	"slices"
+
 	"github.com/jmoiron/sqlx"
 	"lunchorder/queries"
 )
@@ -185,45 +187,48 @@ func (r *DonationRequestRepository) CheckAndFulfillDonationRequests() error {
 			continue
 		}
 
-		var matchingDonation *Donation
 		for _, donation := range unclaimedDonations {
-			for _, preferredMealID := range preferredMealIDs {
-				if donation.MealID == preferredMealID {
-					matchingDonation = &donation
-					break
-				}
+			if !slices.Contains(preferredMealIDs, donation.MealID) {
+				continue
 			}
-			if matchingDonation != nil {
+			fulfilled, err := r.fulfillRequest(request, donation.ID)
+			if err != nil {
+				return err
+			}
+			if fulfilled {
 				break
 			}
 		}
-
-		if matchingDonation == nil {
-			continue
-		}
-
-		// Fulfill
-		tx, err := r.db.Beginx()
-		if err != nil {
-			return err
-		}
-
-		// Update Donation
-		_, err = tx.Exec(queries.ClaimDonation, request.RequesterID, matchingDonation.ID)
-		if err != nil {
-			tx.Rollback()
-			continue
-		}
-
-		// Update Request
-		_, err = tx.Exec(queries.UpdateRequestStatus, "fulfilled", matchingDonation.ID, request.ID)
-		if err != nil {
-			tx.Rollback()
-			continue
-		}
-
-		tx.Commit()
 	}
 
 	return nil
+}
+
+func (r *DonationRequestRepository) fulfillRequest(request DonationRequest, donationID uint) (bool, error) {
+	tx, err := r.db.Beginx()
+	if err != nil {
+		return false, err
+	}
+	defer tx.Rollback()
+
+	result, err := tx.Exec(queries.FulfillRequest, donationID, request.ID)
+	if err != nil {
+		return false, err
+	}
+	if rows, err := result.RowsAffected(); err != nil || rows == 0 {
+		return false, err
+	}
+
+	result, err = tx.Exec(queries.ClaimDonation, request.RequesterID, donationID)
+	if err != nil {
+		return false, err
+	}
+	if rows, err := result.RowsAffected(); err != nil || rows == 0 {
+		return false, err
+	}
+
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }
