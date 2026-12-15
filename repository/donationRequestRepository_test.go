@@ -16,6 +16,8 @@ import (
 	"github.com/jmoiron/sqlx"
 
 	_ "github.com/go-sql-driver/mysql"
+
+	"lunchorder/queries"
 )
 
 const testMealDate = "2030-01-15"
@@ -312,7 +314,7 @@ func TestConcurrentFulfillPassesAndManualClaimConverge(t *testing.T) {
 		}
 		run(func() { _ = f.requests.CheckAndFulfillDonationRequests() })
 		run(func() { _ = f.requests.CheckAndFulfillDonationRequests() })
-		run(func() { _, _ = f.donations.ClaimDonation(donationID, &User{ID: manual}) })
+		run(func() { _, _ = f.db.Exec(queries.ClaimDonation, manual, donationID) })
 		close(start)
 		wg.Wait()
 
