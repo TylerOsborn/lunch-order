@@ -85,14 +85,9 @@ func (r *DonationRequestRepository) UpdateDonationRequestStatus(requestID uint, 
 	return err
 }
 
-func (r *DonationRequestRepository) GetDonationRequestsByRequesterName(requesterName string, date string) ([]DonationRequest, error) {
-	user, err := r.userRepository.GetUserByName(requesterName)
-	if err != nil {
-		return nil, err
-	}
-
+func (r *DonationRequestRepository) GetDonationRequestsByRequesterID(requesterID uint, date string) ([]DonationRequest, error) {
 	var requests []DonationRequest
-	rows, err := r.db.Queryx(queries.GetRequestsByRequester, user.ID, date)
+	rows, err := r.db.Queryx(queries.GetRequestsByRequester, requesterID, date)
 	if err != nil {
 		return nil, err
 	}

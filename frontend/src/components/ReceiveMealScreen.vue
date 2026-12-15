@@ -88,7 +88,7 @@ const {isPending: isChosenMealsPending, data: chosenMealsData, isError: isChosen
   queryKey: ['chosenMeal'],
   queryFn: async (): Promise<Donation | null> => {
     try {
-      const response = await api.get(`/Api/Donation/Claim?name=${name.value}&timestamp=${new Date().getTime()}`);
+      const response = await api.get(`/Api/Donation/Claim?timestamp=${new Date().getTime()}`);
       const result: ApiResult<Donation> = response.data;
       return result.data;
     } catch (error: any) {
@@ -105,8 +105,7 @@ const {isPending: isRequestSubmittedPending, data: requestSubmittedData, isError
   queryKey: ['requestSubmitted'],
   queryFn: async (): Promise<Donation[] | null> => {
     try {
-      const encodedName = encodeURIComponent(name.value);
-      const response = await api.get(`/Api/DonationRequest/User?name=${encodedName}&date=${new Date().toISOString().split('T')[0]}`);
+      const response = await api.get(`/Api/DonationRequest/User?date=${new Date().toISOString().split('T')[0]}`);
       const result: ApiResult<Donation[]> = response.data;
       return result.data || [];
     } catch (error: any) {
@@ -136,10 +135,9 @@ const {isPending: isMealsPending, data: mealsData, isError: isMealsError} = useQ
 });
 
 const claimMutation = useMutation({
-  mutationFn: async ({ donationId, name }: { donationId: number, name: string }) => {
+  mutationFn: async ({ donationId }: { donationId: number }) => {
     return await api.post('/Api/Donation/Claim', {
-      donationId,
-      name
+      donationId
     });
   },
   onSuccess: () => {
@@ -183,8 +181,7 @@ const selectMeal = () => {
   setNameCookie(name.value);
 
   claimMutation.mutate({
-    donationId: selectedDonation.value.id,
-    name: name.value
+    donationId: selectedDonation.value.id
   });
 };
 

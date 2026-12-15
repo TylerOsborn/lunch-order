@@ -1,13 +1,11 @@
 package models
 
 type DonationRequest struct {
-	MealID    uint   `json:"mealId"`
-	DonorName string `json:"donorName"`
+	MealID uint `json:"mealId"`
 }
 
 type RecipientRequest struct {
-	DonationID uint   `json:"donationId"`
-	Name       string `json:"name"`
+	DonationID uint `json:"donationId"`
 }
 
 type UnclaimedDonationResponse struct {
@@ -44,8 +42,7 @@ type MealUploadRequest struct {
 }
 
 type DonationRequestCreate struct {
-	RequesterName string `json:"requesterName"`
-	MealIds       []uint `json:"mealIds"`
+	MealIds []uint `json:"mealIds"`
 }
 
 type DonationRequestResponse struct {

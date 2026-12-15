@@ -23,6 +23,11 @@ func NewDonationHandler(donationService *service.DonationService, donationReques
 }
 
 func (h *DonationHandler) HandleDonateMeal(context *gin.Context) {
+	user, ok := currentUser(context)
+	if !ok {
+		return
+	}
+
 	var donationRequest models.DonationRequest
 	err := context.BindJSON(&donationRequest)
 	if err != nil {
@@ -33,7 +38,7 @@ func (h *DonationHandler) HandleDonateMeal(context *gin.Context) {
 		return
 	}
 
-	err = h.donationService.CreateDonation(&donationRequest)
+	err = h.donationService.CreateDonation(user.ID, &donationRequest)
 
 	if err != nil {
 		context.JSON(http.StatusBadRequest, models.ApiResult{
@@ -72,6 +77,11 @@ func (h *DonationHandler) HandleGetUnclaimedDonations(context *gin.Context) {
 }
 
 func (h *DonationHandler) HandleDonationClaim(context *gin.Context) {
+	user, ok := currentUser(context)
+	if !ok {
+		return
+	}
+
 	var donationClaim models.RecipientRequest
 	err := context.BindJSON(&donationClaim)
 	if err != nil {
@@ -82,7 +92,7 @@ func (h *DonationHandler) HandleDonationClaim(context *gin.Context) {
 		return
 	}
 
-	err = h.donationService.ClaimDonation(&donationClaim)
+	err = h.donationService.ClaimDonation(user.ID, &donationClaim)
 
 	if err != nil {
 		context.JSON(http.StatusBadRequest, models.ApiResult{
@@ -98,17 +108,12 @@ func (h *DonationHandler) HandleDonationClaim(context *gin.Context) {
 }
 
 func (h *DonationHandler) HandleGetDonationClaim(context *gin.Context) {
-	claimantName := context.Query("name")
-
-	if claimantName == "" {
-		context.JSON(http.StatusBadRequest, models.ApiResult{
-			StatusCode: http.StatusBadRequest,
-			Error:      "name is a required query parameter",
-		})
+	user, ok := currentUser(context)
+	if !ok {
 		return
 	}
 
-	claimed, err := h.donationService.GetDonationClaimByClaimantName(claimantName)
+	claimed, err := h.donationService.GetDonationClaimByRecipientID(user.ID)
 
 	if err != nil {
 		context.JSON(http.StatusInternalServerError, models.ApiResult{
