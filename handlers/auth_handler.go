@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -23,21 +24,17 @@ import (
 type AuthHandler struct {
 	userRepo  *repository.UserRepository
 	oauthConf *oauth2.Config
+	jwtKey    []byte
 }
 
-var jwtKey []byte
-
-func init() {
+func NewAuthHandler(userRepo *repository.UserRepository) (*AuthHandler, error) {
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
-		secret = "default_secret_key_change_me"
+		return nil, errors.New("JWT_SECRET environment variable is not set")
 	}
-	jwtKey = []byte(secret)
-}
-
-func NewAuthHandler(userRepo *repository.UserRepository) *AuthHandler {
 	return &AuthHandler{
 		userRepo: userRepo,
+		jwtKey:   []byte(secret),
 		oauthConf: &oauth2.Config{
 			ClientID:     os.Getenv("GOOGLE_CLIENT_ID"),
 			ClientSecret: os.Getenv("GOOGLE_CLIENT_SECRET"),
@@ -48,7 +45,7 @@ func NewAuthHandler(userRepo *repository.UserRepository) *AuthHandler {
 			},
 			Endpoint: google.Endpoint,
 		},
-	}
+	}, nil
 }
 
 func (h *AuthHandler) GoogleLogin(c *gin.Context) {
@@ -122,7 +119,7 @@ func (h *AuthHandler) GoogleCallback(c *gin.Context) {
 	}
 
 	// Create JWT
-	jwtToken, err := generateJWT(user)
+	jwtToken, err := h.generateJWT(user)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
 		return
@@ -157,7 +154,7 @@ func generateStateOauthCookie(c *gin.Context) string {
 	return state
 }
 
-func generateJWT(user *repository.User) (string, error) {
+func (h *AuthHandler) generateJWT(user *repository.User) (string, error) {
 	claims := &jwt.MapClaims{
 		"id":    user.ID,
 		"email": user.Email,
@@ -165,10 +162,10 @@ func generateJWT(user *repository.User) (string, error) {
 		"exp":   time.Now().Add(time.Hour * 24 * 30).Unix(),
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-	return token.SignedString(jwtKey)
+	return token.SignedString(h.jwtKey)
 }
 
-func AuthMiddleware(userRepo *repository.UserRepository) gin.HandlerFunc {
+func (h *AuthHandler) AuthMiddleware() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tokenString, err := c.Cookie("auth_token")
 		if err != nil {
@@ -180,7 +177,7 @@ func AuthMiddleware(userRepo *repository.UserRepository) gin.HandlerFunc {
 			if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 				return nil, fmt.Errorf("unexpected signing method: %v", token.Header["alg"])
 			}
-			return jwtKey, nil
+			return h.jwtKey, nil
 		})
 
 		if err != nil || !token.Valid {
@@ -200,7 +197,7 @@ func AuthMiddleware(userRepo *repository.UserRepository) gin.HandlerFunc {
 			return
 		}
 
-		user, err := userRepo.GetUserByID(uint(idFloat))
+		user, err := h.userRepo.GetUserByID(uint(idFloat))
 		if err != nil {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "user not found"})
 			return

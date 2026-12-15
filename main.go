@@ -48,7 +48,10 @@ func main() {
 	mealHandler := handlers.NewMealHandler(mealService)
 	donationHandler := handlers.NewDonationHandler(donationService, donationRequestService)
 	donationRequestHandler := handlers.NewDonationRequestHandler(donationRequestService)
-	authHandler := handlers.NewAuthHandler(userRepository)
+	authHandler, err := handlers.NewAuthHandler(userRepository)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	// Route setup
 	r := gin.Default()

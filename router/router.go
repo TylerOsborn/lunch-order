@@ -17,7 +17,7 @@ func SetupRoutes(r *gin.Engine, mealHandler *handlers.MealHandler, donationHandl
 
 	// Protected routes
 	api := r.Group("/Api")
-	api.Use(handlers.AuthMiddleware(userRepo))
+	api.Use(authHandler.AuthMiddleware())
 	{
 		api.GET("/Me", authHandler.GetMe)
 

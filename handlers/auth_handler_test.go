@@ -72,10 +72,13 @@ func TestJWTSecretSetAfterProcessStart(t *testing.T) {
 	const configured = "secret-loaded-from-dotenv-after-init"
 	t.Setenv("JWT_SECRET", configured)
 	repo := newUserRepo(t)
-	NewAuthHandler(repo)
-	mw := AuthMiddleware(repo)
+	h, err := NewAuthHandler(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mw := h.AuthMiddleware()
 
-	loginToken, err := generateJWT(&repository.User{ID: 1})
+	loginToken, err := h.generateJWT(&repository.User{ID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,4 +103,15 @@ func TestJWTSecretSetAfterProcessStart(t *testing.T) {
 			t.Fatalf("legacy-secret token not rejected as invalid: %d %s", rec.Code, rec.Body.String())
 		}
 	})
+}
+
+func TestNewAuthHandlerRequiresJWTSecret(t *testing.T) {
+	t.Setenv("JWT_SECRET", "")
+	h, err := NewAuthHandler(newUserRepo(t))
+	if err == nil {
+		t.Fatalf("expected error when JWT_SECRET is missing, got handler %v", h)
+	}
+	if h != nil {
+		t.Fatalf("expected nil handler on error, got %v", h)
+	}
 }
