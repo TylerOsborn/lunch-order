@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"errors"
 	"slices"
 
 	"github.com/jmoiron/sqlx"
@@ -162,6 +163,7 @@ func (r *DonationRequestRepository) CheckAndFulfillDonationRequests() error {
 		return err
 	}
 
+	var errs []error
 	for _, request := range pendingRequests {
 		preferredMeals, err := r.GetDonationRequestMealPreferences(request.ID)
 		if err != nil || len(preferredMeals) == 0 {
@@ -189,7 +191,8 @@ func (r *DonationRequestRepository) CheckAndFulfillDonationRequests() error {
 			}
 			fulfilled, err := r.fulfillRequest(request, donation.ID)
 			if err != nil {
-				return err
+				errs = append(errs, err)
+				break
 			}
 			if fulfilled {
 				break
@@ -197,7 +200,7 @@ func (r *DonationRequestRepository) CheckAndFulfillDonationRequests() error {
 		}
 	}
 
-	return nil
+	return errors.Join(errs...)
 }
 
 func (r *DonationRequestRepository) fulfillRequest(request DonationRequest, donationID uint) (bool, error) {
