@@ -48,11 +48,7 @@ func (r *DonationRequestRepository) CreateDonationRequest(requesterID uint, meal
 		}
 	}
 
-	if err := tx.Commit(); err != nil {
-		return err
-	}
-
-	return r.CheckAndFulfillDonationRequests()
+	return tx.Commit()
 }
 
 func (r *DonationRequestRepository) GetDonationRequestsByStatus(status string) ([]DonationRequest, error) {
