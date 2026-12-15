@@ -79,7 +79,7 @@ const { isPending, data: mealsResult } = useQuery({
 const meals = computed(() => mealsResult.value?.data || []);
 
 const donationMutation = useMutation({
-  mutationFn: async (donation: { donorName: string; mealId: number }) => {
+  mutationFn: async (donation: { mealId: number }) => {
     return api.post('/Api/Donation', donation);
   },
   onSuccess: () => {
@@ -129,7 +129,6 @@ const submitMeal = () => {
   if (!valid) return;
 
   donationMutation.mutate({
-    donorName: name.value,
     mealId: selectedMealType.value
   });
 };

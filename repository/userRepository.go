@@ -68,19 +68,6 @@ func (r *UserRepository) decryptUser(user *User) error {
 	return nil
 }
 
-func (r *UserRepository) CreateUser(user *User) error {
-	result, err := r.db.Exec(queries.CreateUser, user.Name)
-	if err != nil {
-		return err
-	}
-	id, err := result.LastInsertId()
-	if err != nil {
-		return err
-	}
-	user.ID = uint(id)
-	return nil
-}
-
 func (r *UserRepository) GetUserByName(name string) (*User, error) {
 	var user User
 	err := r.db.Get(&user, queries.GetUserByName, name)

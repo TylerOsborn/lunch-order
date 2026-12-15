@@ -1,8 +1,6 @@
 package service
 
 import (
-	"database/sql"
-	"errors"
 	"lunchorder/models"
 	"lunchorder/repository"
 )
@@ -27,22 +25,8 @@ func NewDonationRequestService(
 	}
 }
 
-func (s *DonationRequestService) CreateDonationRequest(request *models.DonationRequestCreate) error {
-	// Get or create user
-	user, err := s.userRepository.GetUserByName(request.RequesterName)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-
-	if errors.Is(err, sql.ErrNoRows) {
-		user = &repository.User{Name: request.RequesterName}
-		if err := s.userRepository.CreateUser(user); err != nil {
-			return err
-		}
-	}
-
-	// Create the donation request with meal preferences
-	return s.donationRequestRepository.CreateDonationRequest(user.ID, request.MealIds)
+func (s *DonationRequestService) CreateDonationRequest(requesterID uint, request *models.DonationRequestCreate) error {
+	return s.donationRequestRepository.CreateDonationRequest(requesterID, request.MealIds)
 }
 
 func (s *DonationRequestService) GetDonationRequestsByStatus(status string) ([]models.DonationRequestResponse, error) {
@@ -79,13 +63,8 @@ func (s *DonationRequestService) GetDonationRequestsByStatus(status string) ([]m
 	return response, nil
 }
 
-func (s *DonationRequestService) GetDonationRequestsByRequesterName(name string, date string) ([]models.DonationRequestResponse, error) {
-	user, err := s.userRepository.GetUserByName(name)
-	if err != nil {
-		return nil, err
-	}
-
-	requests, err := s.donationRequestRepository.GetDonationRequestsByRequesterName(name, date)
+func (s *DonationRequestService) GetDonationRequestsByRequester(user *repository.User, date string) ([]models.DonationRequestResponse, error) {
+	requests, err := s.donationRequestRepository.GetDonationRequestsByRequesterID(user.ID, date)
 	if err != nil {
 		return nil, err
 	}

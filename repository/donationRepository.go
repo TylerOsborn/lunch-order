@@ -40,8 +40,8 @@ func (r *DonationRepository) CreateDonation(donation *Donation) error {
 	return nil
 }
 
-func (r *DonationRepository) ClaimDonation(donationId uint, user *User) (bool, error) {
-	result, err := r.db.Exec(queries.ClaimDonation, user.ID, donationId)
+func (r *DonationRepository) ClaimDonation(donationId uint, recipientID uint) (bool, error) {
+	result, err := r.db.Exec(queries.ClaimDonation, recipientID, donationId)
 	if err != nil {
 		log.Println("Failed to claim donation:", err)
 		return false, err
@@ -127,12 +127,12 @@ func (r *DonationRepository) GetDonationsSummaryByDate(date string) (*[]Donation
 	return &donations, nil
 }
 
-func (r *DonationRepository) GetDonationClaimByClaimantName(name string) (Donation, error) {
+func (r *DonationRepository) GetDonationClaimByRecipientID(recipientID uint) (Donation, error) {
 	var d Donation
 	var m Meal
 	var donor User
 
-	row := r.db.QueryRowx(queries.GetDonationClaimByName, name, time.Now())
+	row := r.db.QueryRowx(queries.GetDonationClaimByRecipientID, recipientID, time.Now())
 
 	err := row.Scan(
 		&d.ID, &d.CreatedAt, &d.UpdatedAt, &d.MealID, &d.DonorID, &d.RecipientID,

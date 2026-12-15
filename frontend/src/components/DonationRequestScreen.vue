@@ -109,10 +109,9 @@ const mealPreferencesComputed = computed(() => {
 });
 
 const donationRequestMutation = useMutation({
-  mutationFn: async ({ requesterName, mealIds }: { requesterName: string, mealIds: number[] }) => {
-    console.log('Submitting donation request:', { requesterName, mealIds });
+  mutationFn: async ({ mealIds }: { mealIds: number[] }) => {
+    console.log('Submitting donation request:', { mealIds });
     return await api.post('/Api/DonationRequest', {
-      requesterName: requesterName,
       mealIds: mealIds
     });
   },
@@ -162,7 +161,6 @@ const submitDonationRequest = () => {
       .map(meal => meal.id)
 
   donationRequestMutation.mutate({
-    requesterName: name.value,
     mealIds: selectedMealIds
   });
 };

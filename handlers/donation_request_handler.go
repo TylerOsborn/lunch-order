@@ -17,6 +17,11 @@ func NewDonationRequestHandler(donationRequestService *service.DonationRequestSe
 }
 
 func (h *DonationRequestHandler) HandleCreateDonationRequest(context *gin.Context) {
+	user, ok := currentUser(context)
+	if !ok {
+		return
+	}
+
 	var donationRequestData models.DonationRequestCreate
 	err := context.BindJSON(&donationRequestData)
 	if err != nil {
@@ -28,14 +33,6 @@ func (h *DonationRequestHandler) HandleCreateDonationRequest(context *gin.Contex
 	}
 
 	// Validate request data
-	if donationRequestData.RequesterName == "" {
-		context.JSON(http.StatusBadRequest, models.ApiResult{
-			StatusCode: http.StatusBadRequest,
-			Error:      "requesterName is required",
-		})
-		return
-	}
-
 	if len(donationRequestData.MealIds) == 0 {
 		context.JSON(http.StatusBadRequest, models.ApiResult{
 			StatusCode: http.StatusBadRequest,
@@ -44,7 +41,7 @@ func (h *DonationRequestHandler) HandleCreateDonationRequest(context *gin.Contex
 		return
 	}
 
-	err = h.donationRequestService.CreateDonationRequest(&donationRequestData)
+	err = h.donationRequestService.CreateDonationRequest(user.ID, &donationRequestData)
 	if err != nil {
 		context.JSON(http.StatusBadRequest, models.ApiResult{
 			StatusCode: http.StatusBadRequest,
@@ -78,18 +75,14 @@ func (h *DonationRequestHandler) HandleGetPendingDonationRequests(context *gin.C
 }
 
 func (h *DonationRequestHandler) HandleGetUserDonationRequests(context *gin.Context) {
-	userName := context.Query("name")
-	if userName == "" {
-		context.JSON(http.StatusBadRequest, models.ApiResult{
-			StatusCode: http.StatusBadRequest,
-			Error:      "name is a required query parameter",
-		})
+	user, ok := currentUser(context)
+	if !ok {
 		return
 	}
 
 	date := context.Query("date")
 
-	requests, err := h.donationRequestService.GetDonationRequestsByRequesterName(userName, date)
+	requests, err := h.donationRequestService.GetDonationRequestsByRequester(user, date)
 	if err != nil {
 		context.JSON(http.StatusInternalServerError, models.ApiResult{
 			StatusCode: http.StatusInternalServerError,

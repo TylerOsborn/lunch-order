@@ -16,9 +16,6 @@ var GetMealsByDate string
 var GetMealsByRange string
 
 // User
-//go:embed user/create_user.sql
-var CreateUser string
-
 //go:embed user/get_user_by_name.sql
 var GetUserByName string
 
@@ -53,8 +50,8 @@ var GetUnclaimedDonations string
 //go:embed donation/get_donations_summary.sql
 var GetDonationsSummary string
 
-//go:embed donation/get_donation_claim_by_name.sql
-var GetDonationClaimByName string
+//go:embed donation/get_donation_claim_by_recipient_id.sql
+var GetDonationClaimByRecipientID string
 
 // Donation Request
 //go:embed donation_request/create_donation_request.sql

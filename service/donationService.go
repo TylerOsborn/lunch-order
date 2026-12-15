@@ -29,48 +29,17 @@ func NewDonationService(
 	}
 }
 
-func (service *DonationService) CreateDonation(donationRequest *models.DonationRequest) error {
-	var donation repository.Donation
-
-	donor, err := service.userRepository.GetUserByName(donationRequest.DonorName)
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
+func (service *DonationService) CreateDonation(donorID uint, donationRequest *models.DonationRequest) error {
+	donation := repository.Donation{
+		DonorID: donorID,
+		MealID:  donationRequest.MealID,
 	}
 
-	if errors.Is(err, sql.ErrNoRows) {
-		donor = &repository.User{Name: donationRequest.DonorName}
-		err = service.userRepository.CreateUser(donor)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	donation.DonorID = donor.ID
-	donation.MealID = donationRequest.MealID
-
-	err = service.donationRepository.CreateDonation(&donation)
-
-	return err
+	return service.donationRepository.CreateDonation(&donation)
 }
 
-func (service *DonationService) ClaimDonation(donationClaim *models.RecipientRequest) error {
-	user, err := service.userRepository.GetUserByName(donationClaim.Name)
-
-	if err != nil && !errors.Is(err, sql.ErrNoRows) {
-		return err
-	}
-
-	if errors.Is(err, sql.ErrNoRows) {
-		user = &repository.User{Name: donationClaim.Name}
-		err = service.userRepository.CreateUser(user)
-	}
-
-	if err != nil {
-		return err
-	}
-
-	success, err := service.donationRepository.ClaimDonation(donationClaim.DonationID, user)
+func (service *DonationService) ClaimDonation(recipientID uint, donationClaim *models.RecipientRequest) error {
+	success, err := service.donationRepository.ClaimDonation(donationClaim.DonationID, recipientID)
 	if err != nil {
 		return err
 	}
@@ -119,8 +88,8 @@ func (service *DonationService) GetDonationsSummaryByDate(date string) ([]models
 	return donationClaimSummaries, nil
 }
 
-func (service *DonationService) GetDonationClaimByClaimantName(name string) (models.ClaimedDonationResponse, error) {
-	donation, err := service.donationRepository.GetDonationClaimByClaimantName(name)
+func (service *DonationService) GetDonationClaimByRecipientID(recipientID uint) (models.ClaimedDonationResponse, error) {
+	donation, err := service.donationRepository.GetDonationClaimByRecipientID(recipientID)
 
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return models.ClaimedDonationResponse{}, err
