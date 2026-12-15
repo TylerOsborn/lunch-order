@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -38,6 +39,9 @@ func newIdentityEnv(t *testing.T) *identityEnv {
 	}
 	if len(missing) > 0 {
 		t.Skipf("skipping: real MySQL env not set, missing %v", missing)
+	}
+	if !strings.HasSuffix(os.Getenv("MYSQL_DATABASE"), "_test") {
+		t.Fatalf("refusing to wipe MYSQL_DATABASE=%q: name must end in _test", os.Getenv("MYSQL_DATABASE"))
 	}
 
 	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?parseTime=true&multiStatements=true&charset=utf8mb4&collation=utf8mb4_unicode_ci",
