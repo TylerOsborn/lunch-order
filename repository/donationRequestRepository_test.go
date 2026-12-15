@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -28,6 +29,9 @@ func openTestDB(t *testing.T) *sqlx.DB {
 			t.Skipf("skipping: %s not set (real MySQL required, see MYSQL_* env vars)", k)
 		}
 		env[k] = v
+	}
+	if !strings.HasSuffix(env["MYSQL_DATABASE"], "_test") {
+		t.Fatalf("refusing to wipe MYSQL_DATABASE=%q: name must end in _test", env["MYSQL_DATABASE"])
 	}
 	if os.Getenv("DATA_ENCRYPTION_KEY") == "" {
 		key := make([]byte, 32)
