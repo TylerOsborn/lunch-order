@@ -129,14 +129,14 @@ func (h *AuthHandler) GoogleCallback(c *gin.Context) {
 	}
 
 	// Set cookie
-	c.SetCookie("auth_token", jwtToken, 3600*24*30, "/", "", false, true) // 30 days
+	setAuthCookie(c, "auth_token", jwtToken, 3600*24*30) // 30 days
 
 	// Redirect to frontend
 	c.Redirect(http.StatusTemporaryRedirect, "/")
 }
 
 func (h *AuthHandler) Logout(c *gin.Context) {
-	c.SetCookie("auth_token", "", -1, "/", "", false, true)
+	setAuthCookie(c, "auth_token", "", -1)
 	c.JSON(http.StatusOK, gin.H{"message": "logged out"})
 }
 
@@ -149,11 +149,15 @@ func (h *AuthHandler) GetMe(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
+func setAuthCookie(c *gin.Context, name, value string, maxAge int) {
+	c.SetCookie(name, value, maxAge, "/", "", gin.Mode() == gin.ReleaseMode, true)
+}
+
 func generateStateOauthCookie(c *gin.Context) string {
 	b := make([]byte, 16)
 	rand.Read(b)
 	state := base64.URLEncoding.EncodeToString(b)
-	c.SetCookie("oauthstate", state, 3600, "/", "", false, true) // 1 hour
+	setAuthCookie(c, "oauthstate", state, 3600) // 1 hour
 	return state
 }
 
